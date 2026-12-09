@@ -2,43 +2,77 @@
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
 
-Intégration Home Assistant qui surveille la documentation officielle Indevolt
-(HTTP API, Modbus, MQTT), garde la liste complète des registres et détecte les
-nouveaux IDs pour les batteries SF/PF.
+Intégration Home Assistant qui surveille la documentation officielle Indevolt et te prévient quand un **nouveau registre (ID)** apparaît pour les batteries SF/PF. Elle garde aussi la liste complète des IDs, pour que tu puisses les consulter quand tu veux.
 
-## Capteurs
+> Projet communautaire, non officiel, sans lien avec Indevolt. Il lit la documentation publique d'Indevolt (HTTP, Modbus, MQTT), pas ta batterie.
+
+## Installation
+
+1. Dans HACS, menu `⋮` → **Dépôts personnalisés**
+2. Colle `https://github.com/matt59660/indevolt-watcher`, catégorie **Intégration**
+3. Installe, puis redémarre Home Assistant
+4. Paramètres → Appareils et services → **Ajouter une intégration** → *Indevolt Watcher*
+
+## Comment ça marche
+
+- Tout est **automatique** : un scan à chaque démarrage de Home Assistant, puis toutes les 24 h. Aucune automatisation à créer.
+- Le **premier scan** enregistre la liste de départ, sans alerte. Les nouveautés sont signalées à partir du scan suivant.
+- Les données sont conservées après un redémarrage.
+
+## Où retrouver la liste des IDs
+
+### 1. Un tableau complet
+
+Le fichier `all_registers.csv`, dans le dossier `/config/indevolt_watcher_integration/` (visible avec l'add-on File Editor). Il s'ouvre dans Excel ou LibreOffice. Tu y trouves, pour chaque ID : le protocole, le nom, l'unité, lecture/écriture et la description.
+
+Les fichiers `snapshot_http.json`, `snapshot_modbus.json` et `snapshot_mqtt.json` contiennent les mêmes informations, un par protocole. Le fichier `history.json` garde toutes les nouveautés détectées, avec leur date.
+
+### 2. Une recherche dans Home Assistant
+
+Outils de développement → **Actions** → `indevolt_watcher.search`
+
+- Tape un **numéro** (ex. `11009`) pour voir le détail d'un ID
+- ou un **mot-clé** (ex. `meter`) pour chercher dans les noms et descriptions
+- Tu peux limiter la recherche à un protocole (HTTP, Modbus ou MQTT)
+
+### 3. Les capteurs
 
 | Capteur | Description |
 |---|---|
-| `sensor.indevolt_http_count` / `_modbus_count` / `_mqtt_count` | Nombre d'IDs connus (attribut `ids` = liste des numéros) |
+| `sensor.indevolt_http_count` | Nombre d'IDs HTTP connus |
+| `sensor.indevolt_modbus_count` | Nombre d'IDs Modbus connus |
+| `sensor.indevolt_mqtt_count` | Nombre d'IDs MQTT connus |
 | `sensor.indevolt_last_new_id` | Dernier nouvel ID détecté, avec tous ses détails en attributs |
-| `sensor.indevolt_discoveries` | Nombre total de nouveautés détectées, et les 10 dernières en attribut |
+| `sensor.indevolt_discoveries` | Nombre total de nouveautés, et les 10 dernières en attribut |
 
-## Fichiers (dans `/config/indevolt_watcher_integration/`)
+## Scanner tout de suite
 
-| Fichier | Contenu |
-|---|---|
-| `all_registers.csv` | Tableau complet des 3 protocoles (ouvrable dans Excel / LibreOffice) |
-| `snapshot_http.json`, `snapshot_modbus.json`, `snapshot_mqtt.json` | Tables complètes : nom, type, R/W, unité, valeurs, description |
-| `history.json` | Historique de toutes les nouveautés détectées, avec la date |
+Outils de développement → **Actions** → `indevolt_watcher.refresh`
 
-Ces fichiers sont conservés après un redémarrage de Home Assistant.
+## Recevoir une notification (facultatif)
 
-## Services
+L'intégration n'envoie pas de notification toute seule. Si tu en veux une, crée une automatisation avec ce code (remplace `notify.notify` par ton service de notification) :
 
-- `indevolt_watcher.search` : cherche un registre par `id` et/ou `query` (mot-clé), avec `protocol` en option. Renvoie le détail complet.
-- `indevolt_watcher.refresh` : lance un scan immédiat.
+```yaml
+alias: Indevolt - nouvel ID détecté
+trigger:
+  - platform: event
+    event_type: indevolt_watcher_new_id
+action:
+  - service: notify.notify
+    data:
+      title: "Nouvel ID Indevolt"
+      message: "{{ trigger.event.data.protocol }} #{{ trigger.event.data.id }} - {{ trigger.event.data.name }} : {{ trigger.event.data.description }}"
+```
 
-## Évènement
+## Sources surveillées
 
-Chaque nouvel ID déclenche l'évènement `indevolt_watcher_new_id` (avec protocole, id, nom, description, date),
-utilisable dans une automatisation si besoin.
+La documentation officielle Indevolt sur GitHub : [`indevolt-doc`](https://github.com/INDEVOLT/indevolt-doc) (pages HTTP API, Modbus et MQTT).
 
-## Installation via HACS
+<img width="1828" height="473" alt="Capture d&#39;écran 2026-12-09 141709" src="https://github.com/user-attachments/assets/57e96597-c036-40d9-b0b3-b282440fa7cc" />
+<img width="1820" height="697" alt="Capture d&#39;écran 2026-12-09 141556" src="https://github.com/user-attachments/assets/a6da16bf-39be-48e8-b872-e2450d6771b0" />
 
-1. HACS → menu `...` → **Dépôts personnalisés**
-2. Ajouter `https://github.com/matt59660/indevolt-watcher`, catégorie **Intégration**
-3. Installer, puis redémarrer Home Assistant
-4. Paramètres → Appareils et services → **Ajouter une intégration** → *Indevolt Watcher*
 
-Le premier scan enregistre la référence sans alerte ; les nouveautés sont détectées dès le suivant (toutes les 24 h).
+## Crédits
+
+Développé par [@matt59660](https://github.com/matt59660) pour la communauté Indevolt SF/PF. Les retours et idées sont les bienvenus dans les [Issues](https://github.com/matt59660/indevolt-watcher/issues).
