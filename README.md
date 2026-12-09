@@ -69,6 +69,7 @@ action:
 
 La documentation officielle Indevolt sur GitHub : [`indevolt-doc`](https://github.com/INDEVOLT/indevolt-doc) (pages HTTP API, Modbus et MQTT).
 
+## Photos
 <img width="1828" height="473" alt="Capture d&#39;écran 2026-12-09 141709" src="https://github.com/user-attachments/assets/57e96597-c036-40d9-b0b3-b282440fa7cc" />
 <img width="1820" height="697" alt="Capture d&#39;écran 2026-12-09 141556" src="https://github.com/user-attachments/assets/a6da16bf-39be-48e8-b872-e2450d6771b0" />
 
