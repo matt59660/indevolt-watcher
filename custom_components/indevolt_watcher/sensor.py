@@ -7,10 +7,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
+from .const import DOMAIN, PROTOCOLS
 from .coordinator import IndevoltWatcherCoordinator
-
-PROTOCOLS = ["HTTP", "Modbus", "MQTT"]
 
 
 async def async_setup_entry(
@@ -21,7 +19,7 @@ async def async_setup_entry(
     coordinator: IndevoltWatcherCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
         [IndevoltCountSensor(coordinator, p) for p in PROTOCOLS]
-        + [IndevoltLastNewSensor(coordinator)]
+        + [IndevoltLastNewSensor(coordinator), IndevoltDiscoveriesSensor(coordinator)]
     )
 
 
@@ -48,25 +46,43 @@ class IndevoltCountSensor(CoordinatorEntity, SensorEntity):
 
 
 class IndevoltLastNewSensor(CoordinatorEntity, SensorEntity):
-    """Dernier nouvel ID détecté."""
+    """Dernier nouvel ID détecté (conservé après redémarrage)."""
 
     _attr_icon = "mdi:bell-ring"
     _attr_name = "Indevolt Last New ID"
     _attr_unique_id = "indevolt_watcher_last_new_id"
 
-    def __init__(self, coordinator: IndevoltWatcherCoordinator) -> None:
-        super().__init__(coordinator)
-        self._last_new: dict | None = None
-
     @property
     def native_value(self) -> str:
-        if self.coordinator.new_entries:
-            self._last_new = self.coordinator.new_entries[-1]
-        if not self._last_new:
+        history = self.coordinator.history
+        if not history:
             return "Aucun"
-        e = self._last_new
-        return f"{e['protocol']} #{e['id']} — {e.get('name', '')}"
+        e = history[-1]
+        return f"{e['protocol']} #{e['id']} — {e.get('name', '')}"[:250]
 
     @property
     def extra_state_attributes(self) -> dict:
-        return self._last_new or {}
+        history = self.coordinator.history
+        return dict(history[-1]) if history else {}
+
+
+class IndevoltDiscoveriesSensor(CoordinatorEntity, SensorEntity):
+    """Nombre total de nouveaux IDs détectés depuis l'installation."""
+
+    _attr_icon = "mdi:format-list-bulleted"
+    _attr_name = "Indevolt Discoveries"
+    _attr_unique_id = "indevolt_watcher_discoveries"
+    _attr_native_unit_of_measurement = "IDs"
+
+    @property
+    def native_value(self) -> int:
+        return len(self.coordinator.history)
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        last = self.coordinator.history[-10:]
+        return {"derniers": [
+            {"protocol": e["protocol"], "id": e["id"],
+             "name": e.get("name", ""), "date": e.get("date", "")}
+            for e in reversed(last)
+        ]}

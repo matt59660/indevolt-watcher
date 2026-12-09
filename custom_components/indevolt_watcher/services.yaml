@@ -1,0 +1,31 @@
+search:
+  name: Rechercher un registre
+  description: Cherche dans les registres connus (HTTP, Modbus, MQTT) par ID et/ou par mot-clé dans le nom, la description ou les valeurs.
+  fields:
+    id:
+      name: ID
+      description: Numéro du registre.
+      example: 11009
+      selector:
+        number:
+          min: 0
+          max: 65535
+          mode: box
+    query:
+      name: Mot-clé
+      description: Texte recherché dans le nom, la description et les valeurs.
+      example: meter
+      selector:
+        text:
+    protocol:
+      name: Protocole
+      description: Limiter la recherche à un protocole.
+      selector:
+        select:
+          options:
+            - HTTP
+            - Modbus
+            - MQTT
+refresh:
+  name: Scanner maintenant
+  description: Lance immédiatement un scan de la documentation Indevolt.
