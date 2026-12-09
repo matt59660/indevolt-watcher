@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Indevolt Watcher",
+        "description": "Watches the official Indevolt docs for new HTTP, Modbus and MQTT registers."
+      }
+    },
+    "abort": {
+      "already_configured": "Indevolt Watcher is already configured."
+    }
+  }
+}

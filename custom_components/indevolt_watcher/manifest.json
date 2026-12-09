@@ -1,0 +1,11 @@
+{
+  "domain": "indevolt_watcher",
+  "name": "Indevolt Watcher",
+  "codeowners": ["@matt59660"],
+  "config_flow": true,
+  "documentation": "https://github.com/matt59660/indevolt-watcher",
+  "issue_tracker": "https://github.com/matt59660/indevolt-watcher/issues",
+  "iot_class": "cloud_polling",
+  "requirements": [],
+  "version": "1.0.1"
+}
