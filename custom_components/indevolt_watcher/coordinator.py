@@ -8,8 +8,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .const import DATA_DIRNAME, EVENT_NEW_ID, HISTORY_LIMIT
-from .registry import compute_new, fetch_all_registers, load_state, save_state
+from .const import DATA_DIRNAME, EVENT_CHANGED_ID, EVENT_NEW_ID, HISTORY_LIMIT
+from .registry import (compute_changes, compute_new, fetch_all_registers,
+                       load_state, save_state)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,6 +27,7 @@ class IndevoltWatcherCoordinator(DataUpdateCoordinator):
         self.snapshots: dict[str, dict] = {}
         self.history: list[dict] = []
         self.new_entries: list[dict] = []
+        self.changed_entries: list[dict] = []
         self._loaded = False
 
     async def _async_update_data(self) -> dict:
@@ -41,16 +43,21 @@ class IndevoltWatcherCoordinator(DataUpdateCoordinator):
 
         date = dt_util.now().isoformat(timespec="seconds")
         new = compute_new(self.snapshots, fetched, date)
+        changed = compute_changes(self.snapshots, fetched, date)
 
         for protocol, entries in fetched.items():
             self.snapshots[protocol] = entries
 
-        if new:
-            _LOGGER.info("%d nouveau(x) registre(s) Indevolt détecté(s)", len(new))
-            self.history = (self.history + new)[-HISTORY_LIMIT:]
+        if new or changed:
+            _LOGGER.info("Indevolt : %d nouveau(x) ID, %d modification(s)",
+                         len(new), len(changed))
+            self.history = (self.history + new + changed)[-HISTORY_LIMIT:]
             for record in new:
                 self.hass.bus.async_fire(EVENT_NEW_ID, record)
+            for record in changed:
+                self.hass.bus.async_fire(EVENT_CHANGED_ID, record)
         self.new_entries = new
+        self.changed_entries = changed
 
         try:
             await self.hass.async_add_executor_job(

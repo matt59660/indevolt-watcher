@@ -106,7 +106,44 @@ def compute_new(previous: dict, fetched: dict, date: str) -> list[dict]:
         if not prev:
             continue
         for key in sorted(set(entries) - set(prev), key=int):
-            records.append({"protocol": protocol, "date": date, **entries[key]})
+            records.append({"protocol": protocol, "date": date, "kind": "new", **entries[key]})
+    return records
+
+
+def _norm(value) -> str:
+    return " ".join(str(value).split())
+
+
+# Au-delà de ce seuil, on considère que c'est le format de la page qui a changé
+# (colonne ajoutée, etc.) et on ne liste pas chaque ID un par un.
+BULK_MIN = 20
+BULK_RATIO = 0.10
+
+
+def compute_changes(previous: dict, fetched: dict, date: str) -> list[dict]:
+    """IDs existants dont le nom, la description, l'unité, etc. ont changé."""
+    records = []
+    for protocol, entries in fetched.items():
+        prev = previous.get(protocol)
+        if not prev:
+            continue
+        protocol_changes = []
+        for key in sorted(set(entries) & set(prev), key=int):
+            old, new = prev[key], entries[key]
+            diff = {}
+            for field in (set(old) | set(new)) - {"id"}:
+                if _norm(old.get(field, "")) != _norm(new.get(field, "")):
+                    diff[field] = {"old": old.get(field, ""), "new": new.get(field, "")}
+            if diff:
+                protocol_changes.append({
+                    "protocol": protocol, "date": date, "kind": "modified",
+                    "id": new["id"], "name": new.get("name", ""), "changes": diff,
+                })
+        if len(protocol_changes) > max(BULK_MIN, int(len(prev) * BULK_RATIO)):
+            records.append({"protocol": protocol, "date": date,
+                            "kind": "bulk_modified", "count": len(protocol_changes)})
+        else:
+            records.extend(protocol_changes)
     return records
 
 
